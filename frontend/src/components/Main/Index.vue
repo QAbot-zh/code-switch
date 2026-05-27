@@ -944,11 +944,15 @@ const providerStatDisplay = (providerName: string): ProviderStatDisplay => {
   const tokensLabel = `${t('components.main.providers.tokens')}: ${formatMetric(totalTokens)} (${t(
     'components.main.providers.inputShort',
   )}: ${formatMetric(stat.input_tokens)} · ${t('components.main.providers.outputShort')}: ${formatMetric(stat.output_tokens)})`
+  const costMissing = totalTokens > 0 && stat.cost_total <= 0
+  const costValue = costMissing
+    ? t('components.main.providers.costMissing')
+    : currencyFormatter.value.format(Math.max(stat.cost_total, 0))
   return {
     state: 'ready',
     requests: `${t('components.main.providers.requests')}: ${formatMetric(stat.total_requests)}`,
     tokens: tokensLabel,
-    cost: `${t('components.main.providers.cost')}: ${currencyFormatter.value.format(Math.max(stat.cost_total, 0))}`,
+    cost: `${t('components.main.providers.cost')}: ${costValue}`,
     successRateLabel,
     successRateClass,
   }

@@ -99,6 +99,7 @@
         "inputShort": "in",
         "outputShort": "out",
         "cost": "花费",
+        "costMissing": "未提供价格",
         "successRate": "成功率",
         "loading": "刷新中...",
         "noData": "今日暂无数据"

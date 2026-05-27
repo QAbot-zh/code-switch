@@ -98,6 +98,7 @@
         "inputShort": "in",
         "outputShort": "out",
         "cost": "Cost",
+        "costMissing": "Pricing unavailable",
         "successRate": "Success rate",
         "loading": "Refreshing...",
         "noData": "No data yet today"

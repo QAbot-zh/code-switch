@@ -503,6 +503,8 @@ func ClaudeCodeParseTokenUsageFromResponse(data string, usage *ReqeustLog) {
 
 	usage.InputTokens += int(gjson.Get(data, "usage.input_tokens").Int())
 	usage.OutputTokens += int(gjson.Get(data, "usage.output_tokens").Int())
+	usage.CacheCreateTokens += int(gjson.Get(data, "usage.cache_creation_input_tokens").Int())
+	usage.CacheReadTokens += int(gjson.Get(data, "usage.cache_read_input_tokens").Int())
 }
 
 // codex usage parser
