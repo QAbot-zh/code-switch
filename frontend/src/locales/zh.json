@@ -16,6 +16,9 @@
         "tooltip": "声明该供应商支持的模型。支持精确匹配（claude-sonnet-4）和通配符（claude-*）",
         "placeholder": "输入模型名称，如 claude-*",
         "add": "添加",
+        "edit": "编辑",
+        "save": "保存",
+        "cancel": "取消",
         "remove": "删除模型",
         "examples": {
           "title": "示例：",
@@ -30,6 +33,9 @@
         "keyPlaceholder": "外部模型名（如 claude-*）",
         "valuePlaceholder": "内部模型名（如 anthropic/claude-*）",
         "add": "添加",
+        "edit": "编辑",
+        "save": "保存",
+        "cancel": "取消",
         "remove": "删除映射",
         "examples": {
           "title": "示例：",

@@ -27,38 +27,117 @@
         class="mapping-row"
       >
         <div class="mapping-content">
-          <code class="mapping-key" :class="{ wildcard: isWildcard(mapping.key) }">
-            {{ mapping.key }}
-          </code>
-          <svg class="mapping-arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-            <path
-              d="M6 4l4 4-4 4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
+          <template v-if="editingIndex === index">
+            <BaseInput
+              ref="editKeyInputRef"
+              v-model="editKey"
+              type="text"
+              class="mapping-edit-input"
+              @keydown.enter.prevent="focusEditValueInput"
+              @keydown.escape.prevent="cancelEdit"
             />
-          </svg>
-          <code class="mapping-value" :class="{ wildcard: isWildcard(mapping.value) }">
-            {{ mapping.value }}
-          </code>
+            <svg class="mapping-arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path
+                d="M6 4l4 4-4 4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <BaseInput
+              ref="editValueInputRef"
+              v-model="editValue"
+              type="text"
+              class="mapping-edit-input"
+              @keydown.enter.prevent="saveEdit"
+              @keydown.escape.prevent="cancelEdit"
+            />
+          </template>
+          <template v-else>
+            <code class="mapping-key" :class="{ wildcard: isWildcard(mapping.key) }">
+              {{ mapping.key }}
+            </code>
+            <svg class="mapping-arrow" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+              <path
+                d="M6 4l4 4-4 4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            <code class="mapping-value" :class="{ wildcard: isWildcard(mapping.value) }">
+              {{ mapping.value }}
+            </code>
+          </template>
         </div>
-        <button
-          type="button"
-          class="mapping-remove"
-          :aria-label="$t('components.provider.modelMapping.remove')"
-          @click="removeMapping(index)"
-        >
-          <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-            <path
-              d="M3 3l6 6M9 3l-6 6"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
+        <template v-if="editingIndex === index">
+          <button
+            type="button"
+            class="mapping-action mapping-save"
+            :aria-label="$t('components.provider.modelMapping.save')"
+            @click="saveEdit"
+          >
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+              <path
+                d="M2 6l3 3 5-6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="mapping-action mapping-cancel"
+            :aria-label="$t('components.provider.modelMapping.cancel')"
+            @click="cancelEdit"
+          >
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+              <path
+                d="M3 3l6 6M9 3l-6 6"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </template>
+        <template v-else>
+          <button
+            type="button"
+            class="mapping-action mapping-edit"
+            :aria-label="$t('components.provider.modelMapping.edit')"
+            @click="startEdit(index)"
+          >
+            <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+              <path
+                d="M11.013 1.427a1.75 1.75 0 012.474 0l1.086 1.086a1.75 1.75 0 010 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 01-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61zM11.72 2.84l-8.61 8.61a.25.25 0 00-.064.108l-.558 1.953 1.953-.558a.25.25 0 00.108-.064l8.61-8.61a.25.25 0 000-.354L12.073 2.84a.25.25 0 00-.354 0z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="mapping-action mapping-remove"
+            :aria-label="$t('components.provider.modelMapping.remove')"
+            @click="removeMapping(index)"
+          >
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+              <path
+                d="M3 3l6 6M9 3l-6 6"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </template>
       </div>
     </div>
 
@@ -120,7 +199,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick } from 'vue'
 import BaseInput from './BaseInput.vue'
 import BaseButton from './BaseButton.vue'
 
@@ -144,6 +223,11 @@ const mappingList = computed(() => {
 const newKey = ref('')
 const newValue = ref('')
 const valueInputRef = ref<InstanceType<typeof BaseInput> | null>(null)
+const editingIndex = ref<number | null>(null)
+const editKey = ref('')
+const editValue = ref('')
+const editKeyInputRef = ref<InstanceType<typeof BaseInput> | null>(null)
+const editValueInputRef = ref<InstanceType<typeof BaseInput> | null>(null)
 
 const isWildcard = (text: string) => text.includes('*')
 
@@ -151,6 +235,15 @@ const focusValueInput = () => {
   // 当在 key 输入框按 Enter 时，聚焦到 value 输入框
   if (valueInputRef.value) {
     const inputElement = (valueInputRef.value as any).$el?.querySelector('input')
+    if (inputElement) {
+      inputElement.focus()
+    }
+  }
+}
+
+const focusEditValueInput = () => {
+  if (editValueInputRef.value) {
+    const inputElement = (editValueInputRef.value as any).$el?.querySelector('input')
     if (inputElement) {
       inputElement.focus()
     }
@@ -186,6 +279,57 @@ const removeMapping = (index: number) => {
   const updated = { ...props.modelValue }
   delete updated[mapping.key]
   emit('update:modelValue', updated)
+}
+
+const startEdit = (index: number) => {
+  const mapping = mappingList.value[index]
+  if (!mapping) return
+  editingIndex.value = index
+  editKey.value = mapping.key
+  editValue.value = mapping.value
+  nextTick(() => {
+    if (editKeyInputRef.value) {
+      const inputElement = (editKeyInputRef.value as any).$el?.querySelector('input')
+      if (inputElement) {
+        inputElement.focus()
+        inputElement.select()
+      }
+    }
+  })
+}
+
+const saveEdit = () => {
+  if (editingIndex.value === null) return
+  const oldMapping = mappingList.value[editingIndex.value]
+  const newKeyName = editKey.value.trim()
+  const newValueName = editValue.value.trim()
+  if (!newKeyName || !newValueName || !oldMapping) {
+    cancelEdit()
+    return
+  }
+  const keyChanged = newKeyName !== oldMapping.key
+  const valueChanged = newValueName !== oldMapping.value
+  // 无变化，直接退出
+  if (!keyChanged && !valueChanged) {
+    editingIndex.value = null
+    return
+  }
+  // key 变更时检查重复
+  if (keyChanged && props.modelValue && props.modelValue[newKeyName]) {
+    cancelEdit()
+    return
+  }
+  const updated = { ...props.modelValue }
+  if (keyChanged) {
+    delete updated[oldMapping.key]
+  }
+  updated[newKeyName] = newValueName
+  emit('update:modelValue', updated)
+  editingIndex.value = null
+}
+
+const cancelEdit = () => {
+  editingIndex.value = null
 }
 </script>
 
@@ -323,7 +467,7 @@ const removeMapping = (index: number) => {
   color: var(--foreground-muted);
 }
 
-.mapping-remove {
+.mapping-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -337,9 +481,36 @@ const removeMapping = (index: number) => {
   transition: all 0.2s;
 }
 
+.mapping-edit:hover {
+  color: var(--accent-primary);
+  background-color: var(--accent-bg, var(--background-hover));
+}
+
+.mapping-save:hover {
+  color: var(--success, #22c55e);
+  background-color: var(--success-bg, rgba(34, 197, 94, 0.1));
+}
+
+.mapping-cancel:hover {
+  color: var(--foreground-muted);
+  background-color: var(--background-hover);
+}
+
 .mapping-remove:hover {
   color: var(--error);
   background-color: var(--error-bg);
+}
+
+.mapping-edit-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.mapping-edit-input :deep(input) {
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 0.75rem;
+  padding: 2px 6px;
+  height: 24px;
 }
 
 .mapping-input-row {

@@ -15,6 +15,9 @@
         "tooltip": "Declare which models this provider supports. Supports exact match (claude-sonnet-4) and wildcard (claude-*)",
         "placeholder": "e.g., claude-*",
         "add": "Add",
+        "edit": "Edit",
+        "save": "Save",
+        "cancel": "Cancel",
         "remove": "Remove model",
         "examples": {
           "title": "Examples:",
@@ -29,6 +32,9 @@
         "keyPlaceholder": "External model (e.g., claude-*)",
         "valuePlaceholder": "Internal model (e.g., anthropic/claude-*)",
         "add": "Add",
+        "edit": "Edit",
+        "save": "Save",
+        "cancel": "Cancel",
         "remove": "Remove mapping",
         "examples": {
           "title": "Examples:",

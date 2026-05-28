@@ -26,22 +26,79 @@
         :key="index"
         class="model-tag"
       >
-        <span class="model-name" :class="{ wildcard: isWildcard(model) }">{{ model }}</span>
-        <button
-          type="button"
-          class="tag-remove"
-          :aria-label="$t('components.provider.modelWhitelist.remove')"
-          @click="removeModel(index)"
-        >
-          <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
-            <path
-              d="M3 3l6 6M9 3l-6 6"
-              stroke="currentColor"
-              stroke-width="1.5"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
+        <template v-if="editingIndex === index">
+          <BaseInput
+            ref="editInputRef"
+            v-model="editValue"
+            type="text"
+            class="tag-edit-input"
+            @keydown.enter.prevent="saveEdit"
+            @keydown.escape.prevent="cancelEdit"
+          />
+          <button
+            type="button"
+            class="tag-action tag-save"
+            :aria-label="$t('components.provider.modelWhitelist.save')"
+            @click="saveEdit"
+          >
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+              <path
+                d="M2 6l3 3 5-6"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="tag-action tag-cancel"
+            :aria-label="$t('components.provider.modelWhitelist.cancel')"
+            @click="cancelEdit"
+          >
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+              <path
+                d="M3 3l6 6M9 3l-6 6"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </template>
+        <template v-else>
+          <span class="model-name" :class="{ wildcard: isWildcard(model) }">{{ model }}</span>
+          <button
+            type="button"
+            class="tag-action tag-edit"
+            :aria-label="$t('components.provider.modelWhitelist.edit')"
+            @click="startEdit(index)"
+          >
+            <svg viewBox="0 0 16 16" width="10" height="10" aria-hidden="true">
+              <path
+                d="M11.013 1.427a1.75 1.75 0 012.474 0l1.086 1.086a1.75 1.75 0 010 2.474l-8.61 8.61c-.21.21-.47.364-.756.445l-3.251.93a.75.75 0 01-.927-.928l.929-3.25c.081-.286.235-.547.445-.758l8.61-8.61zM11.72 2.84l-8.61 8.61a.25.25 0 00-.064.108l-.558 1.953 1.953-.558a.25.25 0 00.108-.064l8.61-8.61a.25.25 0 000-.354L12.073 2.84a.25.25 0 00-.354 0z"
+                fill="currentColor"
+              />
+            </svg>
+          </button>
+          <button
+            type="button"
+            class="tag-action tag-remove"
+            :aria-label="$t('components.provider.modelWhitelist.remove')"
+            @click="removeModel(index)"
+          >
+            <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+              <path
+                d="M3 3l6 6M9 3l-6 6"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </template>
       </div>
     </div>
 
@@ -83,7 +140,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, nextTick } from 'vue'
 import BaseInput from './BaseInput.vue'
 import BaseButton from './BaseButton.vue'
 
@@ -105,6 +162,9 @@ const modelList = computed(() => {
 })
 
 const newModel = ref('')
+const editingIndex = ref<number | null>(null)
+const editValue = ref('')
+const editInputRef = ref<InstanceType<typeof BaseInput> | null>(null)
 
 const isWildcard = (model: string) => model.includes('*')
 
@@ -132,6 +192,51 @@ const removeModel = (index: number) => {
   const updated = { ...props.modelValue }
   delete updated[modelName]
   emit('update:modelValue', updated)
+}
+
+const startEdit = (index: number) => {
+  const modelName = modelList.value[index]
+  if (!modelName) return
+  editingIndex.value = index
+  editValue.value = modelName
+  nextTick(() => {
+    if (editInputRef.value) {
+      const inputElement = (editInputRef.value as any).$el?.querySelector('input')
+      if (inputElement) {
+        inputElement.focus()
+        inputElement.select()
+      }
+    }
+  })
+}
+
+const saveEdit = () => {
+  if (editingIndex.value === null) return
+  const oldName = modelList.value[editingIndex.value]
+  const newName = editValue.value.trim()
+  if (!newName || !oldName) {
+    cancelEdit()
+    return
+  }
+  // 名称未变化，直接退出编辑
+  if (newName === oldName) {
+    editingIndex.value = null
+    return
+  }
+  // 检查重复（排除自身）
+  if (props.modelValue && props.modelValue[newName] && newName !== oldName) {
+    cancelEdit()
+    return
+  }
+  const updated = { ...props.modelValue }
+  delete updated[oldName]
+  updated[newName] = true
+  emit('update:modelValue', updated)
+  editingIndex.value = null
+}
+
+const cancelEdit = () => {
+  editingIndex.value = null
 }
 
 // 初始化空对象
@@ -261,7 +366,7 @@ watch(
   font-weight: 500;
 }
 
-.tag-remove {
+.tag-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -274,9 +379,36 @@ watch(
   transition: all 0.2s;
 }
 
+.tag-edit:hover {
+  color: var(--accent-primary);
+  background-color: var(--accent-bg, var(--background-hover));
+}
+
+.tag-save:hover {
+  color: var(--success, #22c55e);
+  background-color: var(--success-bg, rgba(34, 197, 94, 0.1));
+}
+
+.tag-cancel:hover {
+  color: var(--foreground-muted);
+  background-color: var(--background-hover);
+}
+
 .tag-remove:hover {
   color: var(--error);
   background-color: var(--error-bg);
+}
+
+.tag-edit-input {
+  min-width: 0;
+  flex: 1;
+}
+
+.tag-edit-input :deep(input) {
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 0.8125rem;
+  padding: 2px 6px;
+  height: 24px;
 }
 
 .model-input-row {
