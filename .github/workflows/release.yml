@@ -238,6 +238,7 @@ jobs:
             - 🧮 **MiMo 缓存 token 统计兼容**：响应解析新增对顶层 `usage.cache_read_input_tokens` / `usage.cache_creation_input_tokens` 的支持，小米 MiMo 等将 usage 放在顶层的服务商现在能正确累计缓存命中。
             - 💲 **价格数据更新**：模型价格 JSON 同步至 LiteLLM 上游最新版本，覆盖更多新模型。
             - 🪧 **价格缺失提示**：渠道卡片 24h 费用在「有 token 用量但无价格匹配」时显示「未提供价格」，避免被误解为 $0。
+            - 🔨 修复 codex input_tokens 重复计费问题
 
             ## 安装说明
 

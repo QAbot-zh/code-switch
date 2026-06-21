@@ -509,9 +509,13 @@ func ClaudeCodeParseTokenUsageFromResponse(data string, usage *ReqeustLog) {
 
 // codex usage parser
 func CodexParseTokenUsageFromResponse(data string, usage *ReqeustLog) {
-	usage.InputTokens += int(gjson.Get(data, "response.usage.input_tokens").Int())
+	// 修复 Codex 统计中 input_tokens 因包含缓存统计导致计费重复的问题：
+	input := int(gjson.Get(data, "response.usage.input_tokens").Int())
+	cached := int(gjson.Get(data, "response.usage.input_tokens_details.cached_tokens").Int())
+	usage.InputTokens += max(input-cached, 0) // 避免负数
+	usage.CacheReadTokens += cached
+
 	usage.OutputTokens += int(gjson.Get(data, "response.usage.output_tokens").Int())
-	usage.CacheReadTokens += int(gjson.Get(data, "response.usage.input_tokens_details.cached_tokens").Int())
 	usage.ReasoningTokens += int(gjson.Get(data, "response.usage.output_tokens_details.reasoning_tokens").Int())
 	fmt.Println("data ---->", data, fmt.Sprintf("%v", usage))
 }
