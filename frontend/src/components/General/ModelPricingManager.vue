@@ -176,10 +176,10 @@
           </div>
 
           <div class="form-actions">
-            <BaseButton variant="outline" type="button" @click="closeModal">
+            <BaseButton size="sm" variant="outline" type="button" @click="closeModal">
               {{ $t('components.general.pricing.modal.cancel') }}
             </BaseButton>
-            <BaseButton type="submit" :disabled="saving">
+            <BaseButton size="sm" type="submit" :disabled="saving">
               {{ saving ? $t('components.general.pricing.modal.saving') : $t('components.general.pricing.modal.save') }}
             </BaseButton>
           </div>
@@ -648,8 +648,8 @@ defineExpose({ refresh })
 
 <style scoped>
 .pricing-manager {
-  border-top: 1px solid var(--border);
-  padding: 12px 16px;
+  border-top: 1px solid var(--mac-divider);
+  padding: 14px 16px 16px;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -658,130 +658,146 @@ defineExpose({ refresh })
 .manager-block {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-}
-
-.custom-block {
-  padding-top: 10px;
-  border-top: 1px dashed var(--border);
+  gap: 10px;
+  padding: 12px 14px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 12px;
 }
 
 .block-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
 .block-title-wrap {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .block-title {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--foreground);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--mac-text);
 }
 
 .count-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  font-size: 0.6875rem;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  font-size: 0.72rem;
   font-weight: 600;
   border-radius: 999px;
-  background-color: var(--background-secondary);
-  color: var(--foreground-muted);
-  border: 1px solid var(--border);
+  background-color: var(--mac-surface);
+  color: var(--mac-text-secondary);
+  border: 1px solid var(--mac-border);
 }
 
 .count-badge.warn {
   background-color: rgba(245, 158, 11, 0.14);
   color: #d97706;
-  border-color: rgba(245, 158, 11, 0.4);
+  border-color: rgba(245, 158, 11, 0.45);
 }
 
 .block-actions,
 .row-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
+  flex-shrink: 0;
 }
 
 .empty-hint {
-  font-size: 0.75rem;
-  color: var(--foreground-muted);
-  padding: 6px 2px;
+  font-size: 0.8rem;
+  color: var(--mac-text-secondary);
+  padding: 8px 10px;
+  background-color: var(--mac-surface);
+  border: 1px dashed var(--mac-border);
+  border-radius: 8px;
 }
 
 .success-hint {
-  color: var(--success, #16a34a);
+  color: #16a34a;
+  border-color: rgba(22, 163, 74, 0.35);
+  background-color: rgba(22, 163, 74, 0.06);
 }
 
 .item-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 220px;
+  gap: 8px;
+  max-height: 240px;
   overflow-y: auto;
+  padding-right: 2px;
 }
 
 .item-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 10px;
-  background-color: var(--background-secondary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  gap: 12px;
+  padding: 10px 12px;
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.item-row:hover {
+  border-color: color-mix(in srgb, var(--mac-accent) 40%, var(--mac-border));
 }
 
 .item-main {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
   min-width: 0;
   flex: 1;
 }
 
 .model-code {
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
-  font-size: 0.78rem;
-  color: var(--foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--mac-text);
   word-break: break-all;
 }
 
 .meta-badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 5px;
 }
 
 .meta-badge {
-  font-size: 0.6875rem;
-  padding: 1px 6px;
-  border-radius: 4px;
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  color: var(--foreground-muted);
+  font-size: 0.7rem;
+  line-height: 1.3;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  color: var(--mac-text-secondary);
 }
 
 .meta-badge.platform {
-  color: var(--accent-primary);
-  border-color: rgba(10, 132, 255, 0.35);
+  color: var(--mac-accent);
+  background-color: color-mix(in srgb, var(--mac-accent) 10%, transparent);
+  border-color: color-mix(in srgb, var(--mac-accent) 32%, transparent);
+  font-weight: 500;
 }
 
 .price-summary {
-  font-size: 0.72rem;
-  color: var(--foreground-muted);
+  font-size: 0.75rem;
+  color: var(--mac-text-secondary);
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
 }
 
@@ -794,25 +810,40 @@ defineExpose({ refresh })
 .pricing-form {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
+  padding: 14px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 12px;
+}
+
+.pricing-form :deep(.base-input) {
+  padding: 8px 11px;
+  font-size: 0.85rem;
+  border-radius: 9px;
+  background-color: var(--mac-surface);
 }
 
 .form-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
 }
 
 .field-label {
   font-size: 0.78rem;
   font-weight: 500;
-  color: var(--foreground);
+  color: var(--mac-text);
 }
 
 .unit-note {
   margin: 0;
+  padding: 6px 10px;
   font-size: 0.75rem;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 8px;
 }
 
 .price-grid {
@@ -826,43 +857,57 @@ defineExpose({ refresh })
   justify-content: flex-end;
   gap: 8px;
   margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mac-divider);
 }
 
 .reference-section {
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
+  padding: 14px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 12px;
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
 .ref-tabs {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 4px;
+  padding: 3px;
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
 }
 
 .ref-tab {
-  padding: 5px 10px;
+  padding: 5px 12px;
   font-size: 0.78rem;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-  background-color: var(--background-secondary);
-  color: var(--foreground-muted);
+  font-weight: 500;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  color: var(--mac-text-secondary);
   cursor: pointer;
-  transition: all 0.15s;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.ref-tab:hover {
+  color: var(--mac-text);
 }
 
 .ref-tab.active {
-  color: var(--accent-primary);
-  border-color: var(--accent-primary);
-  background-color: var(--accent-bg, rgba(10, 132, 255, 0.1));
-  font-weight: 500;
+  color: var(--mac-accent);
+  border-color: color-mix(in srgb, var(--mac-accent) 35%, transparent);
+  background-color: color-mix(in srgb, var(--mac-accent) 12%, transparent);
 }
 
 .ref-pane {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .ref-toolbar {
@@ -873,31 +918,45 @@ defineExpose({ refresh })
 
 .ref-search {
   flex: 1;
+  min-width: 0;
+}
+
+.ref-search :deep(.base-input) {
+  padding: 7px 10px;
+  font-size: 0.8125rem;
+  border-radius: 9px;
+  background-color: var(--mac-surface);
 }
 
 .ref-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 220px;
+  gap: 7px;
+  max-height: 230px;
   overflow-y: auto;
+  padding-right: 2px;
 }
 
 .ref-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 7px 9px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background-color: var(--background-secondary);
+  gap: 10px;
+  padding: 9px 11px;
+  border: 1px solid var(--mac-border);
+  border-radius: 9px;
+  background-color: var(--mac-surface);
+  transition: border-color 0.15s ease;
+}
+
+.ref-item:hover {
+  border-color: color-mix(in srgb, var(--mac-accent) 40%, var(--mac-border));
 }
 
 .ref-item-main {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
   flex: 1;
 }
@@ -911,25 +970,30 @@ defineExpose({ refresh })
 
 .ref-model-id {
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
-  font-size: 0.75rem;
-  color: var(--foreground);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--mac-text);
   word-break: break-all;
 }
 
 .ref-price {
-  font-size: 0.7rem;
-  color: var(--foreground-muted);
+  font-size: 0.72rem;
+  color: var(--mac-text-secondary);
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
 }
 
 .ref-empty {
-  font-size: 0.78rem;
-  color: var(--foreground-muted);
+  font-size: 0.8rem;
+  color: var(--mac-text-secondary);
   text-align: center;
-  padding: 14px 8px;
+  padding: 16px 10px;
+  background-color: var(--mac-surface);
+  border: 1px dashed var(--mac-border);
+  border-radius: 9px;
 }
 
 .error-text {
-  color: var(--error, #ef4444);
+  color: #ef4444;
+  border-color: rgba(239, 68, 68, 0.35);
 }
 </style>

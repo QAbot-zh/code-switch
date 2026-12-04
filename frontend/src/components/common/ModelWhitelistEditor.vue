@@ -19,9 +19,9 @@
       </label>
       <BaseButton
         v-if="platform"
+        size="sm"
         type="button"
         variant="outline"
-        class="fetch-models-btn"
         :disabled="fetching"
         @click="handleFetchModels"
       >
@@ -60,17 +60,17 @@
           :placeholder="$t('components.provider.modelWhitelist.searchPlaceholder')"
         />
         <BaseButton
+          size="sm"
           type="button"
           variant="outline"
-          class="picker-btn"
           :disabled="selectableFilteredModels.length === 0"
           @click="toggleSelectAllFiltered"
         >
           {{ allFilteredSelected ? $t('components.provider.modelWhitelist.deselectAll') : $t('components.provider.modelWhitelist.selectAll') }}
         </BaseButton>
         <BaseButton
+          size="sm"
           type="button"
-          class="picker-btn"
           :disabled="selectedModels.length === 0"
           @click="applySelectedModels"
         >
@@ -194,6 +194,7 @@
         @keydown.enter.prevent="addModel"
       />
       <BaseButton
+        size="sm"
         type="button"
         variant="outline"
         @click="addModel"
@@ -455,22 +456,23 @@ watch(
 .model-whitelist-editor {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .editor-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 10px;
 }
 
 .editor-label {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 0.875rem;
-  color: var(--foreground);
+  color: var(--mac-text);
 }
 
 .help-icon {
@@ -480,15 +482,15 @@ watch(
   padding: 2px;
   border: none;
   background: none;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
   cursor: help;
   border-radius: 4px;
   transition: all 0.2s;
 }
 
 .help-icon:hover {
-  color: var(--foreground);
-  background-color: var(--background-hover);
+  color: var(--mac-text);
+  background-color: var(--mac-surface-strong);
 }
 
 .help-icon[data-tooltip] {
@@ -501,7 +503,7 @@ watch(
   top: calc(100% + 6px);
   left: 50%;
   transform: translate(-50%, 0);
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   color: #fff;
   font-size: 11px;
   padding: 4px 8px;
@@ -520,7 +522,7 @@ watch(
 }
 
 :global(.dark) .help-icon[data-tooltip]::after {
-  background: rgba(15, 23, 42, 0.95);
+  background: rgba(15, 23, 42, 0.96);
 }
 
 .help-icon[data-tooltip]:hover::after,
@@ -534,8 +536,9 @@ watch(
   flex-wrap: wrap;
   gap: 8px;
   padding: 10px;
-  background-color: var(--background-secondary);
-  border-radius: 8px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
   min-height: 44px;
 }
 
@@ -544,25 +547,25 @@ watch(
   align-items: center;
   gap: 6px;
   padding: 4px 8px 4px 10px;
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 7px;
   font-size: 0.8125rem;
   line-height: 1.4;
   transition: all 0.2s;
 }
 
 .model-tag:hover {
-  background-color: var(--background-hover);
+  border-color: color-mix(in srgb, var(--mac-accent) 40%, var(--mac-border));
 }
 
 .model-name {
-  color: var(--foreground);
+  color: var(--mac-text);
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
 }
 
 .model-name.wildcard {
-  color: var(--accent-primary);
+  color: var(--mac-accent);
   font-weight: 500;
 }
 
@@ -573,30 +576,30 @@ watch(
   padding: 2px;
   border: none;
   background: none;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 4px;
   transition: all 0.2s;
 }
 
 .tag-edit:hover {
-  color: var(--accent-primary);
-  background-color: var(--accent-bg, var(--background-hover));
+  color: var(--mac-accent);
+  background-color: color-mix(in srgb, var(--mac-accent) 12%, transparent);
 }
 
 .tag-save:hover {
-  color: var(--success, #22c55e);
-  background-color: var(--success-bg, rgba(34, 197, 94, 0.1));
+  color: #22c55e;
+  background-color: rgba(34, 197, 94, 0.12);
 }
 
 .tag-cancel:hover {
-  color: var(--foreground-muted);
-  background-color: var(--background-hover);
+  color: var(--mac-text);
+  background-color: var(--mac-surface-strong);
 }
 
 .tag-remove:hover {
-  color: var(--error);
-  background-color: var(--error-bg);
+  color: #ef4444;
+  background-color: rgba(239, 68, 68, 0.12);
 }
 
 .tag-edit-input {
@@ -619,20 +622,25 @@ watch(
 
 .model-input-row :deep(input) {
   flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  font-size: 0.84rem;
+  border-radius: 9px;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
 }
 
 .help-text {
-  padding: 12px;
-  background-color: var(--background-secondary);
-  border-radius: 8px;
-  font-size: 0.8125rem;
-  color: var(--foreground-muted);
+  padding: 10px 12px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: var(--mac-text-secondary);
 }
 
 .help-example {
-  margin-bottom: 8px;
-  color: var(--foreground);
+  margin: 0 0 6px;
+  color: var(--mac-text);
 }
 
 .help-list {
@@ -648,27 +656,22 @@ watch(
 
 .help-list code {
   padding: 2px 6px;
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 5px;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
   font-size: 0.75rem;
-  color: var(--accent-primary);
-}
-
-.fetch-models-btn {
-  padding: 4px 10px;
-  font-size: 0.75rem;
+  color: var(--mac-accent);
 }
 
 .upstream-picker {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px;
-  background-color: var(--background-secondary);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  gap: 10px;
+  padding: 12px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid color-mix(in srgb, var(--mac-accent) 30%, var(--mac-border));
+  border-radius: 10px;
 }
 
 .picker-header {
@@ -680,8 +683,8 @@ watch(
 
 .picker-title {
   font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--foreground);
+  font-weight: 600;
+  color: var(--mac-text);
 }
 
 .picker-close {
@@ -691,44 +694,40 @@ watch(
   padding: 4px;
   border: none;
   background: none;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
   cursor: pointer;
-  border-radius: 4px;
+  border-radius: 5px;
   transition: all 0.2s;
 }
 
 .picker-close:hover {
-  color: var(--foreground);
-  background-color: var(--background-hover);
+  color: var(--mac-text);
+  background-color: var(--mac-surface);
 }
 
 .picker-toolbar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .picker-search {
   flex: 1;
-  min-width: 140px;
+  min-width: 160px;
 }
 
 .picker-search :deep(input) {
   font-size: 0.8125rem;
-  padding: 4px 8px;
-}
-
-.picker-btn {
-  padding: 4px 10px;
-  font-size: 0.75rem;
-  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background-color: var(--mac-surface);
 }
 
 .picker-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
   max-height: 220px;
   overflow-y: auto;
   padding-right: 2px;
@@ -738,17 +737,17 @@ watch(
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px;
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: 6px 10px;
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 7px;
   font-size: 0.8125rem;
   cursor: pointer;
-  transition: background-color 0.15s;
+  transition: border-color 0.15s ease;
 }
 
 .picker-item:hover:not(.added) {
-  background-color: var(--background-hover);
+  border-color: color-mix(in srgb, var(--mac-accent) 45%, var(--mac-border));
 }
 
 .picker-item.added {
@@ -760,24 +759,27 @@ watch(
   flex: 1;
   min-width: 0;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
-  color: var(--foreground);
+  color: var(--mac-text);
   word-break: break-all;
 }
 
 .picker-added-badge {
   flex-shrink: 0;
-  padding: 1px 6px;
+  padding: 2px 7px;
   font-size: 0.6875rem;
-  color: var(--foreground-muted);
-  background-color: var(--background-secondary);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  color: var(--mac-text-secondary);
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 5px;
 }
 
 .picker-empty {
   padding: 12px;
   text-align: center;
   font-size: 0.8125rem;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
+  background-color: var(--mac-surface);
+  border: 1px dashed var(--mac-border);
+  border-radius: 8px;
 }
 </style>

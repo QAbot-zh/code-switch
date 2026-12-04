@@ -176,6 +176,7 @@
         @keydown.enter.prevent="addMapping"
       />
       <BaseButton
+        size="sm"
         type="button"
         variant="outline"
         @click="addMapping"
@@ -430,7 +431,7 @@ const cancelEdit = () => {
 .model-mapping-editor {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .editor-header {
@@ -443,9 +444,9 @@ const cancelEdit = () => {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-weight: 500;
+  font-weight: 600;
   font-size: 0.875rem;
-  color: var(--foreground);
+  color: var(--mac-text);
 }
 
 .help-icon {
@@ -455,15 +456,15 @@ const cancelEdit = () => {
   padding: 2px;
   border: none;
   background: none;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
   cursor: help;
   border-radius: 4px;
   transition: all 0.2s;
 }
 
 .help-icon:hover {
-  color: var(--foreground);
-  background-color: var(--background-hover);
+  color: var(--mac-text);
+  background-color: var(--mac-surface-strong);
 }
 
 .help-icon[data-tooltip] {
@@ -476,7 +477,7 @@ const cancelEdit = () => {
   top: calc(100% + 6px);
   left: 50%;
   transform: translate(-50%, 0);
-  background: rgba(15, 23, 42, 0.9);
+  background: rgba(15, 23, 42, 0.92);
   color: #fff;
   font-size: 11px;
   padding: 4px 8px;
@@ -495,7 +496,7 @@ const cancelEdit = () => {
 }
 
 :global(.dark) .help-icon[data-tooltip]::after {
-  background: rgba(15, 23, 42, 0.95);
+  background: rgba(15, 23, 42, 0.96);
 }
 
 .help-icon[data-tooltip]:hover::after,
@@ -509,8 +510,9 @@ const cancelEdit = () => {
   flex-direction: column;
   gap: 8px;
   padding: 10px;
-  background-color: var(--background-secondary);
-  border-radius: 8px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
 }
 
 .mapping-row {
@@ -519,20 +521,21 @@ const cancelEdit = () => {
   justify-content: space-between;
   gap: 8px;
   padding: 8px 10px;
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  transition: all 0.2s;
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 8px;
+  transition: border-color 0.2s ease;
 }
 
 .mapping-row:hover {
-  background-color: var(--background-hover);
+  border-color: color-mix(in srgb, var(--mac-accent) 40%, var(--mac-border));
 }
 
 .mapping-content {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   flex: 1;
   min-width: 0;
 }
@@ -540,24 +543,24 @@ const cancelEdit = () => {
 .mapping-key,
 .mapping-value {
   padding: 3px 7px;
-  background-color: var(--background-secondary);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 5px;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
   font-size: 0.75rem;
-  color: var(--foreground);
+  color: var(--mac-text);
   word-break: break-all;
 }
 
 .mapping-key.wildcard,
 .mapping-value.wildcard {
-  color: var(--accent-primary);
+  color: var(--mac-accent);
   font-weight: 500;
 }
 
 .mapping-arrow {
   flex-shrink: 0;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
 }
 
 .mapping-action {
@@ -567,31 +570,31 @@ const cancelEdit = () => {
   padding: 4px;
   border: none;
   background: none;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
   cursor: pointer;
-  border-radius: 3px;
+  border-radius: 4px;
   flex-shrink: 0;
   transition: all 0.2s;
 }
 
 .mapping-edit:hover {
-  color: var(--accent-primary);
-  background-color: var(--accent-bg, var(--background-hover));
+  color: var(--mac-accent);
+  background-color: color-mix(in srgb, var(--mac-accent) 12%, transparent);
 }
 
 .mapping-save:hover {
-  color: var(--success, #22c55e);
-  background-color: var(--success-bg, rgba(34, 197, 94, 0.1));
+  color: #22c55e;
+  background-color: rgba(34, 197, 94, 0.12);
 }
 
 .mapping-cancel:hover {
-  color: var(--foreground-muted);
-  background-color: var(--background-hover);
+  color: var(--mac-text);
+  background-color: var(--mac-surface-strong);
 }
 
 .mapping-remove:hover {
-  color: var(--error);
-  background-color: var(--error-bg);
+  color: #ef4444;
+  background-color: rgba(239, 68, 68, 0.12);
 }
 
 .mapping-edit-input {
@@ -603,7 +606,7 @@ const cancelEdit = () => {
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
   font-size: 0.75rem;
   padding: 2px 6px;
-  height: 24px;
+  height: 26px;
 }
 
 .mapping-input-row {
@@ -614,25 +617,30 @@ const cancelEdit = () => {
 
 .mapping-input-row :deep(input) {
   flex: 1;
+  min-width: 0;
+  padding: 8px 11px;
+  font-size: 0.84rem;
+  border-radius: 9px;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
 }
 
 .input-arrow {
   flex-shrink: 0;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
 }
 
 .help-text {
-  padding: 12px;
-  background-color: var(--background-secondary);
-  border-radius: 8px;
-  font-size: 0.8125rem;
-  color: var(--foreground-muted);
+  padding: 10px 12px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
+  font-size: 0.8rem;
+  color: var(--mac-text-secondary);
 }
 
 .help-example {
-  margin-bottom: 8px;
-  color: var(--foreground);
+  margin: 0 0 6px;
+  color: var(--mac-text);
 }
 
 .help-list {
@@ -642,56 +650,57 @@ const cancelEdit = () => {
 }
 
 .help-list li {
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   line-height: 1.5;
 }
 
 .help-list code {
   padding: 2px 6px;
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 5px;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
   font-size: 0.75rem;
-  color: var(--accent-primary);
+  color: var(--mac-accent);
 }
 
 .help-desc {
   font-size: 0.75rem;
-  color: var(--foreground-muted);
+  color: var(--mac-text-secondary);
   font-style: italic;
 }
 
 .mapping-value.missing {
-  border-color: var(--warning, #f59e0b);
-  color: var(--warning, #d97706);
+  border-color: #f59e0b;
+  color: #d97706;
 }
 
 .missing-whitelist-btn {
   flex-shrink: 0;
-  padding: 2px 7px;
-  font-size: 0.6875rem;
-  border-radius: 4px;
-  border: 1px solid var(--warning, #f59e0b);
-  background-color: rgba(245, 158, 11, 0.1);
-  color: var(--warning, #d97706);
+  padding: 3px 8px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  border-radius: 5px;
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  background-color: rgba(245, 158, 11, 0.12);
+  color: #d97706;
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.15s;
 }
 
 .missing-whitelist-btn:hover {
-  background-color: rgba(245, 158, 11, 0.2);
+  background-color: rgba(245, 158, 11, 0.22);
 }
 
 .whitelist-quick-pick {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
-  background-color: var(--background-secondary);
-  border: 1px dashed var(--border);
-  border-radius: 8px;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
 }
 
 .quick-pick-header {
@@ -699,53 +708,55 @@ const cancelEdit = () => {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .quick-pick-label {
-  font-size: 0.75rem;
-  color: var(--foreground-muted);
+  font-size: 0.76rem;
+  font-weight: 500;
+  color: var(--mac-text-secondary);
 }
 
 .quick-pick-select {
   max-width: 240px;
-  padding: 2px 6px;
+  padding: 4px 8px;
   font-size: 0.75rem;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
-  color: var(--foreground);
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  color: var(--mac-text);
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 6px;
 }
 
 .quick-pick-chips {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 96px;
+  max-height: 104px;
   overflow-y: auto;
 }
 
 .quick-pick-chip {
-  padding: 2px 8px;
+  padding: 4px 9px;
   font-size: 0.75rem;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
-  color: var(--foreground);
-  background-color: var(--background);
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  color: var(--mac-text);
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 6px;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.15s ease;
 }
 
 .quick-pick-chip:hover {
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+  border-color: var(--mac-accent);
+  color: var(--mac-accent);
 }
 
 .quick-pick-chip.active {
-  border-color: var(--accent-primary);
-  background-color: var(--accent-bg, rgba(10, 132, 255, 0.12));
-  color: var(--accent-primary);
+  border-color: var(--mac-accent);
+  background-color: color-mix(in srgb, var(--mac-accent) 14%, transparent);
+  color: var(--mac-accent);
   font-weight: 500;
 }
 </style>

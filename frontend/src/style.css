@@ -1319,31 +1319,64 @@ html.dark .ghost-icon:hover {
   padding: 10px 22px;
   font-weight: 600;
   font-size: 0.95rem;
+  line-height: 1.25;
   cursor: pointer;
   white-space: nowrap;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+  gap: 6px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   margin: 0;
   min-width: 88px;
 }
 
-.btn-outline {
-  border: 1px solid var(--mac-border);
-  background: transparent;
-  color: var(--mac-text-secondary);
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
-.btn-outline:hover,
-.btn-outline:focus-visible {
-  background: rgba(15, 23, 42, 0.06);
+.btn-sm {
+  min-width: auto;
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  border-radius: 8px;
+}
+
+.btn-outline {
+  border: 1px solid var(--mac-border);
+  background: var(--mac-surface);
+  color: var(--mac-text);
+}
+
+.btn-outline:hover:not(:disabled),
+.btn-outline:focus-visible:not(:disabled) {
+  background: var(--mac-surface-strong);
+  border-color: color-mix(in srgb, var(--mac-accent) 45%, var(--mac-border));
+}
+
+html.dark .btn-outline {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+html.dark .btn-outline:hover:not(:disabled),
+html.dark .btn-outline:focus-visible:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: color-mix(in srgb, var(--mac-accent) 55%, rgba(255, 255, 255, 0.14));
 }
 
 .btn-primary {
   background: var(--mac-accent);
   color: #fff;
-  box-shadow: 0 6px 15px rgba(10, 132, 255, 0.35);
+  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.28);
+}
+
+.btn-primary.btn-sm {
+  box-shadow: 0 2px 6px rgba(10, 132, 255, 0.24);
 }
 
 .btn-danger {
