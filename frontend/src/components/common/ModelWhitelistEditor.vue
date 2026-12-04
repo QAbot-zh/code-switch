@@ -17,6 +17,89 @@
           </svg>
         </button>
       </label>
+      <BaseButton
+        v-if="platform"
+        type="button"
+        variant="outline"
+        class="fetch-models-btn"
+        :disabled="fetching"
+        @click="handleFetchModels"
+      >
+        {{ fetching ? $t('components.provider.modelWhitelist.fetching') : $t('components.provider.modelWhitelist.fetchModels') }}
+      </BaseButton>
+    </div>
+
+    <!-- 上游可用模型选择面板 -->
+    <div v-if="pickerOpen" class="upstream-picker">
+      <div class="picker-header">
+        <span class="picker-title">
+          {{ $t('components.provider.modelWhitelist.pickerTitle', { count: upstreamModels.length }) }}
+        </span>
+        <button
+          type="button"
+          class="picker-close"
+          :aria-label="$t('components.provider.modelWhitelist.close')"
+          @click="closePicker"
+        >
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
+            <path
+              d="M3 3l6 6M9 3l-6 6"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <div class="picker-toolbar">
+        <BaseInput
+          v-model="searchQuery"
+          type="text"
+          class="picker-search"
+          :placeholder="$t('components.provider.modelWhitelist.searchPlaceholder')"
+        />
+        <BaseButton
+          type="button"
+          variant="outline"
+          class="picker-btn"
+          :disabled="selectableFilteredModels.length === 0"
+          @click="toggleSelectAllFiltered"
+        >
+          {{ allFilteredSelected ? $t('components.provider.modelWhitelist.deselectAll') : $t('components.provider.modelWhitelist.selectAll') }}
+        </BaseButton>
+        <BaseButton
+          type="button"
+          class="picker-btn"
+          :disabled="selectedModels.length === 0"
+          @click="applySelectedModels"
+        >
+          {{ $t('components.provider.modelWhitelist.addSelected', { count: selectedModels.length }) }}
+        </BaseButton>
+      </div>
+
+      <div v-if="filteredUpstreamModels.length > 0" class="picker-list">
+        <label
+          v-for="model in filteredUpstreamModels"
+          :key="model"
+          class="picker-item"
+          :class="{ added: isAlreadyAdded(model) }"
+        >
+          <input
+            type="checkbox"
+            :checked="isAlreadyAdded(model) || selectedSet.has(model)"
+            :disabled="isAlreadyAdded(model)"
+            @change="toggleModelSelection(model)"
+          />
+          <span class="picker-model-name">{{ model }}</span>
+          <span v-if="isAlreadyAdded(model)" class="picker-added-badge">
+            {{ $t('components.provider.modelWhitelist.addedBadge') }}
+          </span>
+        </label>
+      </div>
+      <div v-else class="picker-empty">
+        {{ $t('components.provider.modelWhitelist.noMatch') }}
+      </div>
     </div>
 
     <!-- 已添加的模型列表 -->
@@ -141,11 +224,17 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
+import { useI18n } from 'vue-i18n'
 import BaseInput from './BaseInput.vue'
 import BaseButton from './BaseButton.vue'
+import { fetchUpstreamModels, type ProviderPlatform } from '../../services/provider'
+import { showToast } from '../../utils/toast'
 
 interface Props {
   modelValue?: Record<string, boolean>
+  platform?: ProviderPlatform
+  apiUrl?: string
+  apiKey?: string
 }
 
 interface Emits {
@@ -154,6 +243,7 @@ interface Emits {
 
 const props = defineProps<Props>()
 const emit = defineEmits<Emits>()
+const { t } = useI18n()
 
 // 将 Record<string, boolean> 转换为数组便于展示
 const modelList = computed(() => {
@@ -165,6 +255,116 @@ const newModel = ref('')
 const editingIndex = ref<number | null>(null)
 const editValue = ref('')
 const editInputRef = ref<InstanceType<typeof BaseInput> | null>(null)
+
+// 上游模型拉取与选择状态
+const fetching = ref(false)
+const pickerOpen = ref(false)
+const upstreamModels = ref<string[]>([])
+const searchQuery = ref('')
+const selectedSet = ref<Set<string>>(new Set())
+
+const isAlreadyAdded = (model: string) => Boolean(props.modelValue && props.modelValue[model])
+
+const filteredUpstreamModels = computed(() => {
+  const q = searchQuery.value.trim().toLowerCase()
+  if (!q) return upstreamModels.value
+  return upstreamModels.value.filter((model) => model.toLowerCase().includes(q))
+})
+
+const selectableFilteredModels = computed(() =>
+  filteredUpstreamModels.value.filter((model) => !isAlreadyAdded(model))
+)
+
+const selectedModels = computed(() =>
+  Array.from(selectedSet.value).filter((model) => !isAlreadyAdded(model))
+)
+
+const allFilteredSelected = computed(() => {
+  if (selectableFilteredModels.value.length === 0) return false
+  return selectableFilteredModels.value.every((model) => selectedSet.value.has(model))
+})
+
+const closePicker = () => {
+  pickerOpen.value = false
+  searchQuery.value = ''
+  selectedSet.value = new Set()
+}
+
+const handleFetchModels = async () => {
+  if (!props.platform || fetching.value) return
+  const url = (props.apiUrl ?? '').trim()
+  if (!url) {
+    showToast(t('components.provider.modelWhitelist.fetchMissingUrl'), 'error')
+    return
+  }
+
+  fetching.value = true
+  try {
+    const models = await fetchUpstreamModels(props.platform, url, (props.apiKey ?? '').trim())
+    if (models.length === 0) {
+      showToast(t('components.provider.modelWhitelist.fetchEmpty'), 'error')
+      closePicker()
+      return
+    }
+    upstreamModels.value = models
+    selectedSet.value = new Set()
+    searchQuery.value = ''
+    pickerOpen.value = true
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    showToast(t('components.provider.modelWhitelist.fetchFailed', { error: message }), 'error')
+  } finally {
+    fetching.value = false
+  }
+}
+
+const toggleModelSelection = (model: string) => {
+  if (isAlreadyAdded(model)) return
+  const next = new Set(selectedSet.value)
+  if (next.has(model)) {
+    next.delete(model)
+  } else {
+    next.add(model)
+  }
+  selectedSet.value = next
+}
+
+const toggleSelectAllFiltered = () => {
+  const next = new Set(selectedSet.value)
+  if (allFilteredSelected.value) {
+    for (const model of selectableFilteredModels.value) {
+      next.delete(model)
+    }
+  } else {
+    for (const model of selectableFilteredModels.value) {
+      next.add(model)
+    }
+  }
+  selectedSet.value = next
+}
+
+const applySelectedModels = () => {
+  const toAdd = selectedModels.value
+  if (toAdd.length === 0) return
+  const updated = { ...props.modelValue }
+  for (const model of toAdd) {
+    updated[model] = true
+  }
+  emit('update:modelValue', updated)
+  showToast(t('components.provider.modelWhitelist.addedSuccess', { count: toAdd.length }), 'success')
+  closePicker()
+}
+
+// 切换渠道或修改 API URL 时重置上游模型选择面板
+watch(
+  () => [props.platform, props.apiUrl],
+  () => {
+    if (pickerOpen.value) {
+      closePicker()
+    }
+    upstreamModels.value = []
+  }
+)
 
 const isWildcard = (model: string) => model.includes('*')
 
@@ -454,5 +654,130 @@ watch(
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
   font-size: 0.75rem;
   color: var(--accent-primary);
+}
+
+.fetch-models-btn {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+}
+
+.upstream-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  background-color: var(--background-secondary);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.picker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.picker-title {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--foreground);
+}
+
+.picker-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: none;
+  background: none;
+  color: var(--foreground-muted);
+  cursor: pointer;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.picker-close:hover {
+  color: var(--foreground);
+  background-color: var(--background-hover);
+}
+
+.picker-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.picker-search {
+  flex: 1;
+  min-width: 140px;
+}
+
+.picker-search :deep(input) {
+  font-size: 0.8125rem;
+  padding: 4px 8px;
+}
+
+.picker-btn {
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.picker-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition: background-color 0.15s;
+}
+
+.picker-item:hover:not(.added) {
+  background-color: var(--background-hover);
+}
+
+.picker-item.added {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.picker-model-name {
+  flex: 1;
+  min-width: 0;
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+  color: var(--foreground);
+  word-break: break-all;
+}
+
+.picker-added-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  font-size: 0.6875rem;
+  color: var(--foreground-muted);
+  background-color: var(--background-secondary);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.picker-empty {
+  padding: 12px;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--foreground-muted);
 }
 </style>

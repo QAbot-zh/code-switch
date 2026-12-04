@@ -420,7 +420,12 @@
                 </div>
 
                 <div class="form-field">
-                  <ModelWhitelistEditor v-model="modalState.form.supportedModels" />
+                  <ModelWhitelistEditor
+                    v-model="modalState.form.supportedModels"
+                    :platform="activeTab"
+                    :api-url="modalState.form.apiUrl"
+                    :api-key="modalState.form.apiKey"
+                  />
                 </div>
 
                 <div class="form-field">

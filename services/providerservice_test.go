@@ -2,6 +2,9 @@ package services
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"sort"
 	"testing"
 )
@@ -736,4 +739,242 @@ func findSubstring(s, substr string) bool {
 		}
 	}
 	return false
+}
+
+// ==================== 获取上游可用模型测试 ====================
+
+func TestBuildModelsCandidateURLs(t *testing.T) {
+	tests := []struct {
+		name      string
+		apiURL    string
+		expected  []string
+		expectErr bool
+	}{
+		{
+			name:   "不带版本前缀，优先 /v1/models 回退 /models",
+			apiURL: "https://api.anthropic.com",
+			expected: []string{
+				"https://api.anthropic.com/v1/models",
+				"https://api.anthropic.com/models",
+			},
+		},
+		{
+			name:   "末尾带斜杠",
+			apiURL: "https://api.anthropic.com/",
+			expected: []string{
+				"https://api.anthropic.com/v1/models",
+				"https://api.anthropic.com/models",
+			},
+		},
+		{
+			name:   "已带 /v1，不重复拼接",
+			apiURL: "https://api.openai.com/v1",
+			expected: []string{
+				"https://api.openai.com/v1/models",
+			},
+		},
+		{
+			name:   "已带 /v1/ 末尾斜杠",
+			apiURL: "https://proxy.example.com/openai/v1/",
+			expected: []string{
+				"https://proxy.example.com/openai/v1/models",
+			},
+		},
+		{
+			name:   "已带 /models，直接请求本身",
+			apiURL: "https://proxy.example.com/v1/models",
+			expected: []string{
+				"https://proxy.example.com/v1/models",
+			},
+		},
+		{
+			name:      "空 URL",
+			apiURL:    "   ",
+			expectErr: true,
+		},
+		{
+			name:      "非法协议",
+			apiURL:    "ftp://example.com",
+			expectErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := buildModelsCandidateURLs(tt.apiURL)
+			if tt.expectErr {
+				if err == nil {
+					t.Fatalf("期望返回错误，但得到 nil (urls=%v)", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("意外错误: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.expected) {
+				t.Errorf("候选 URL 不匹配：实际 %v，期望 %v", got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestParseModelsResponse(t *testing.T) {
+	tests := []struct {
+		name      string
+		body      string
+		expected  []string
+		expectErr bool
+	}{
+		{
+			name:     "标准 OpenAI/Anthropic data 格式（去重并排序）",
+			body:     `{"object":"list","data":[{"id":"claude-sonnet-4"},{"id":"claude-haiku-4"},{"id":"claude-sonnet-4"},{"id":"  "}]}`,
+			expected: []string{"claude-haiku-4", "claude-sonnet-4"},
+		},
+		{
+			name:     "models 字段（混合 id/name/string）",
+			body:     `{"models":[{"id":"gpt-5"},{"name":"o3-mini"},"gpt-4o"]}`,
+			expected: []string{"gpt-4o", "gpt-5", "o3-mini"},
+		},
+		{
+			name:     "顶层数组格式",
+			body:     `["model-b","model-a"]`,
+			expected: []string{"model-a", "model-b"},
+		},
+		{
+			name:     "空列表返回空切片",
+			body:     `{"data":[]}`,
+			expected: []string{},
+		},
+		{
+			name:      "非 JSON 响应",
+			body:      `<html>not json</html>`,
+			expectErr: true,
+		},
+		{
+			name:      "缺少 data/models 字段",
+			body:      `{"error":"something"}`,
+			expectErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := parseModelsResponse([]byte(tt.body))
+			if tt.expectErr {
+				if err == nil {
+					t.Fatalf("期望错误，实际得到 %v", got)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("意外错误: %v", err)
+			}
+			if !reflect.DeepEqual(got, tt.expected) {
+				t.Errorf("解析结果不匹配：实际 %v，期望 %v", got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestFetchUpstreamModels(t *testing.T) {
+	t.Run("Claude 渠道优先命中 /v1/models 并携带完整鉴权头", func(t *testing.T) {
+		var receivedPath, authHeader, xAPIKey, anthropicVersion string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			receivedPath = r.URL.Path
+			authHeader = r.Header.Get("Authorization")
+			xAPIKey = r.Header.Get("x-api-key")
+			anthropicVersion = r.Header.Get("anthropic-version")
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"id":"claude-sonnet-4"},{"id":"claude-opus-4"}]}`))
+		}))
+		defer srv.Close()
+
+		models, err := fetchUpstreamModelsWithClient(srv.Client(), "claude", srv.URL, "sk-test-claude")
+		if err != nil {
+			t.Fatalf("拉取失败: %v", err)
+		}
+		if receivedPath != "/v1/models" {
+			t.Errorf("路径不匹配：实际 %q，期望 /v1/models", receivedPath)
+		}
+		if authHeader != "Bearer sk-test-claude" {
+			t.Errorf("Authorization 头不匹配：%q", authHeader)
+		}
+		if xAPIKey != "sk-test-claude" {
+			t.Errorf("x-api-key 头不匹配：%q", xAPIKey)
+		}
+		if anthropicVersion == "" {
+			t.Errorf("缺少 anthropic-version 请求头")
+		}
+		expected := []string{"claude-opus-4", "claude-sonnet-4"}
+		if !reflect.DeepEqual(models, expected) {
+			t.Errorf("模型列表不匹配：实际 %v，期望 %v", models, expected)
+		}
+	})
+
+	t.Run("/v1/models 返回 404 时自动回退到 /models", func(t *testing.T) {
+		var paths []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			paths = append(paths, r.URL.Path)
+			if r.URL.Path == "/v1/models" {
+				http.NotFound(w, r)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"id":"gpt-5"}]}`))
+		}))
+		defer srv.Close()
+
+		models, err := fetchUpstreamModelsWithClient(srv.Client(), "codex", srv.URL, "sk-codex")
+		if err != nil {
+			t.Fatalf("回退拉取失败: %v", err)
+		}
+		if !reflect.DeepEqual(paths, []string{"/v1/models", "/models"}) {
+			t.Errorf("请求路径顺序不匹配：%v", paths)
+		}
+		if !reflect.DeepEqual(models, []string{"gpt-5"}) {
+			t.Errorf("模型列表不匹配：%v", models)
+		}
+	})
+
+	t.Run("Codex 渠道不发送 anthropic 专属头且已含 /v1 时不重复拼接", func(t *testing.T) {
+		var receivedPath, xAPIKey string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			receivedPath = r.URL.Path
+			xAPIKey = r.Header.Get("x-api-key")
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"data":[{"id":"o3"}]}`))
+		}))
+		defer srv.Close()
+
+		models, err := fetchUpstreamModelsWithClient(srv.Client(), "codex", srv.URL+"/v1", "sk-openai")
+		if err != nil {
+			t.Fatalf("拉取失败: %v", err)
+		}
+		if receivedPath != "/v1/models" {
+			t.Errorf("路径不匹配：%q", receivedPath)
+		}
+		if xAPIKey != "" {
+			t.Errorf("Codex 渠道不应发送 x-api-key，实际为 %q", xAPIKey)
+		}
+		if !reflect.DeepEqual(models, []string{"o3"}) {
+			t.Errorf("模型列表不匹配：%v", models)
+		}
+	})
+
+	t.Run("401 鉴权失败直接返回错误不回退", func(t *testing.T) {
+		requestCount := 0
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			requestCount++
+			http.Error(w, "invalid api key", http.StatusUnauthorized)
+		}))
+		defer srv.Close()
+
+		_, err := fetchUpstreamModelsWithClient(srv.Client(), "claude", srv.URL, "bad-key")
+		if err == nil {
+			t.Fatalf("期望鉴权错误，但得到 nil")
+		}
+		if requestCount != 1 {
+			t.Errorf("401 不应回退重试，实际请求次数: %d", requestCount)
+		}
+	})
 }

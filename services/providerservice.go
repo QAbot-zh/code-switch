@@ -3,10 +3,15 @@ package services
 import (
 	"encoding/json"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 type Provider struct {
@@ -318,3 +323,196 @@ func applyWildcardMapping(pattern, replacement, input string) string {
 	// 替换 replacement 中的 *
 	return strings.Replace(replacement, "*", wildcardPart, 1)
 }
+
+// FetchUpstreamModels 从上游渠道的 /v1/models 或 /models 端点获取可用模型列表
+func (ps *ProviderService) FetchUpstreamModels(kind string, apiURL string, apiKey string) ([]string, error) {
+	client := &http.Client{
+		Timeout: 15 * time.Second,
+	}
+	return fetchUpstreamModelsWithClient(client, kind, apiURL, apiKey)
+}
+
+func fetchUpstreamModelsWithClient(client *http.Client, kind string, apiURL string, apiKey string) ([]string, error) {
+	candidates, err := buildModelsCandidateURLs(apiURL)
+	if err != nil {
+		return nil, err
+	}
+
+	trimmedKey := strings.TrimSpace(apiKey)
+	claudeKind := isClaudeProviderKind(kind)
+
+	var lastErr error
+	for _, targetURL := range candidates {
+		req, err := http.NewRequest(http.MethodGet, targetURL, nil)
+		if err != nil {
+			lastErr = fmt.Errorf("构造请求失败: %w", err)
+			continue
+		}
+
+		req.Header.Set("Accept", "application/json")
+		if trimmedKey != "" {
+			req.Header.Set("Authorization", "Bearer "+trimmedKey)
+			if claudeKind {
+				req.Header.Set("x-api-key", trimmedKey)
+				req.Header.Set("anthropic-version", "2023-06-01")
+			}
+		}
+
+		resp, err := client.Do(req)
+		if err != nil {
+			lastErr = fmt.Errorf("请求 %s 失败: %w", targetURL, err)
+			continue
+		}
+
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		resp.Body.Close()
+		if readErr != nil {
+			lastErr = fmt.Errorf("读取 %s 响应失败: %w", targetURL, readErr)
+			continue
+		}
+
+		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
+			return nil, fmt.Errorf("上游鉴权失败 (HTTP %d)，请检查 API Key", resp.StatusCode)
+		}
+
+		if resp.StatusCode >= http.StatusOK && resp.StatusCode < http.StatusMultipleChoices {
+			models, parseErr := parseModelsResponse(body)
+			if parseErr == nil {
+				return models, nil
+			}
+			lastErr = fmt.Errorf("解析 %s 响应失败: %w", targetURL, parseErr)
+			continue
+		}
+
+		snippet := strings.TrimSpace(string(body))
+		if len(snippet) > 160 {
+			snippet = snippet[:160] + "..."
+		}
+		if snippet != "" {
+			lastErr = fmt.Errorf("请求 %s 返回 HTTP %d: %s", targetURL, resp.StatusCode, snippet)
+		} else {
+			lastErr = fmt.Errorf("请求 %s 返回 HTTP %d", targetURL, resp.StatusCode)
+		}
+	}
+
+	if lastErr != nil {
+		return nil, lastErr
+	}
+	return nil, fmt.Errorf("无法从上游获取模型列表")
+}
+
+func isClaudeProviderKind(kind string) bool {
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "claude", "claude-code", "claude_code":
+		return true
+	default:
+		return false
+	}
+}
+
+func buildModelsCandidateURLs(apiURL string) ([]string, error) {
+	trimmed := strings.TrimSpace(apiURL)
+	if trimmed == "" {
+		return nil, fmt.Errorf("API URL 不能为空")
+	}
+
+	parsed, err := url.Parse(trimmed)
+	if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+		return nil, fmt.Errorf("无效的 API URL: %s", trimmed)
+	}
+
+	cleanPath := strings.TrimRight(parsed.Path, "/")
+
+	makeURL := func(p string) string {
+		u := *parsed
+		u.Path = p
+		u.RawPath = ""
+		return u.String()
+	}
+
+	if strings.HasSuffix(cleanPath, "/models") {
+		return []string{makeURL(cleanPath)}, nil
+	}
+
+	if hasVersionSegmentSuffix(cleanPath) {
+		return []string{makeURL(cleanPath + "/models")}, nil
+	}
+
+	return []string{
+		makeURL(cleanPath + "/v1/models"),
+		makeURL(cleanPath + "/models"),
+	}, nil
+}
+
+func hasVersionSegmentSuffix(p string) bool {
+	idx := strings.LastIndex(p, "/")
+	if idx < 0 || idx+2 > len(p) {
+		return false
+	}
+	seg := p[idx+1:]
+	if len(seg) < 2 || (seg[0] != 'v' && seg[0] != 'V') {
+		return false
+	}
+	for i := 1; i < len(seg); i++ {
+		if seg[i] < '0' || seg[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func parseModelsResponse(body []byte) ([]string, error) {
+	trimmed := strings.TrimSpace(string(body))
+	if trimmed == "" {
+		return nil, fmt.Errorf("上游返回空响应")
+	}
+
+	var raw any
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("响应不是有效的 JSON: %w", err)
+	}
+
+	var items []any
+	switch v := raw.(type) {
+	case []any:
+		items = v
+	case map[string]any:
+		if data, ok := v["data"].([]any); ok {
+			items = data
+		} else if models, ok := v["models"].([]any); ok {
+			items = models
+		} else {
+			return nil, fmt.Errorf("响应缺少 data 或 models 数组字段")
+		}
+	default:
+		return nil, fmt.Errorf("不支持的模型列表响应格式")
+	}
+
+	seen := make(map[string]struct{}, len(items))
+	result := make([]string, 0, len(items))
+	for _, item := range items {
+		var id string
+		switch elem := item.(type) {
+		case string:
+			id = strings.TrimSpace(elem)
+		case map[string]any:
+			if s, ok := elem["id"].(string); ok && strings.TrimSpace(s) != "" {
+				id = strings.TrimSpace(s)
+			} else if s, ok := elem["name"].(string); ok && strings.TrimSpace(s) != "" {
+				id = strings.TrimSpace(s)
+			}
+		}
+		if id == "" {
+			continue
+		}
+		if _, exists := seen[id]; exists {
+			continue
+		}
+		seen[id] = struct{}{}
+		result = append(result, id)
+	}
+
+	sort.Strings(result)
+	return result, nil
+}
+
