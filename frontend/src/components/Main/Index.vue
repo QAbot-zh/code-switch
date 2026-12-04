@@ -429,7 +429,11 @@
                 </div>
 
                 <div class="form-field">
-                  <ModelMappingEditor v-model="modalState.form.modelMapping" />
+                  <ModelMappingEditor
+                    v-model="modalState.form.modelMapping"
+                    :supported-models="modalState.form.supportedModels"
+                    @add-to-whitelist="handleAddMappedModelToWhitelist"
+                  />
                 </div>
 
                 <div class="form-field switch-field">
@@ -1145,6 +1149,15 @@ const closeModal = () => {
 const closeConfirm = () => {
   confirmState.open = false
   confirmState.card = null
+}
+
+const handleAddMappedModelToWhitelist = (model: string) => {
+  const trimmed = model.trim()
+  if (!trimmed) return
+  modalState.form.supportedModels = {
+    ...(modalState.form.supportedModels || {}),
+    [trimmed]: true,
+  }
 }
 
 const submitModal = () => {

@@ -69,9 +69,18 @@
                 stroke-linejoin="round"
               />
             </svg>
-            <code class="mapping-value" :class="{ wildcard: isWildcard(mapping.value) }">
+            <code class="mapping-value" :class="{ wildcard: isWildcard(mapping.value), missing: !isInWhitelist(mapping.value) }">
               {{ mapping.value }}
             </code>
+            <button
+              v-if="!isInWhitelist(mapping.value)"
+              type="button"
+              class="missing-whitelist-btn"
+              :title="$t('components.provider.modelMapping.notInWhitelistHint')"
+              @click="addTargetToWhitelist(mapping.value)"
+            >
+              + {{ $t('components.provider.modelMapping.addToWhitelist') }}
+            </button>
           </template>
         </div>
         <template v-if="editingIndex === index">
@@ -175,6 +184,40 @@
       </BaseButton>
     </div>
 
+    <!-- 从白名单快选内部模型 -->
+    <div v-if="whitelistModels.length > 0" class="whitelist-quick-pick">
+      <div class="quick-pick-header">
+        <span class="quick-pick-label">
+          {{ $t('components.provider.modelMapping.quickPickLabel') }}
+        </span>
+        <select
+          v-if="whitelistModels.length > 6"
+          class="quick-pick-select"
+          :value="currentTargetValue"
+          @change="handleQuickPickSelect"
+        >
+          <option value="" disabled>
+            {{ $t('components.provider.modelMapping.quickPickPlaceholder') }}
+          </option>
+          <option v-for="model in whitelistModels" :key="model" :value="model">
+            {{ model }}
+          </option>
+        </select>
+      </div>
+      <div class="quick-pick-chips">
+        <button
+          v-for="model in whitelistModels"
+          :key="model"
+          type="button"
+          class="quick-pick-chip"
+          :class="{ active: currentTargetValue === model }"
+          @click="pickWhitelistModel(model)"
+        >
+          {{ model }}
+        </button>
+      </div>
+    </div>
+
     <!-- 映射示例和说明 -->
     <div class="help-text">
       <p class="help-example">
@@ -205,10 +248,12 @@ import BaseButton from './BaseButton.vue'
 
 interface Props {
   modelValue?: Record<string, string>
+  supportedModels?: Record<string, boolean>
 }
 
 interface Emits {
   (e: 'update:modelValue', value: Record<string, string>): void
+  (e: 'addToWhitelist', model: string): void
 }
 
 const props = defineProps<Props>()
@@ -220,6 +265,14 @@ const mappingList = computed(() => {
   return Object.entries(props.modelValue).map(([key, value]) => ({ key, value }))
 })
 
+// 提取当前渠道已配置的白名单模型（按字典序排序）
+const whitelistModels = computed(() => {
+  if (!props.supportedModels) return []
+  return Object.keys(props.supportedModels)
+    .filter((key) => props.supportedModels![key])
+    .sort((a, b) => a.localeCompare(b))
+})
+
 const newKey = ref('')
 const newValue = ref('')
 const valueInputRef = ref<InstanceType<typeof BaseInput> | null>(null)
@@ -229,7 +282,47 @@ const editValue = ref('')
 const editKeyInputRef = ref<InstanceType<typeof BaseInput> | null>(null)
 const editValueInputRef = ref<InstanceType<typeof BaseInput> | null>(null)
 
+const currentTargetValue = computed(() =>
+  editingIndex.value !== null ? editValue.value : newValue.value
+)
+
 const isWildcard = (text: string) => text.includes('*')
+
+const matchWildcard = (pattern: string, text: string): boolean => {
+  if (pattern === text) return true
+  if (!pattern.includes('*')) return false
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')
+  return new RegExp(`^${escaped}$`).test(text)
+}
+
+const isInWhitelist = (model: string): boolean => {
+  if (!model || isWildcard(model)) return true
+  if (!props.supportedModels) return false
+  if (props.supportedModels[model]) return true
+  return whitelistModels.value.some((pattern) => matchWildcard(pattern, model))
+}
+
+const pickWhitelistModel = (model: string) => {
+  if (editingIndex.value !== null) {
+    editValue.value = model
+    focusEditValueInput()
+  } else {
+    newValue.value = model
+    focusValueInput()
+  }
+}
+
+const handleQuickPickSelect = (event: Event) => {
+  const target = event.target as HTMLSelectElement | null
+  if (!target?.value) return
+  pickWhitelistModel(target.value)
+}
+
+const addTargetToWhitelist = (model: string) => {
+  const trimmed = model.trim()
+  if (!trimmed) return
+  emit('addToWhitelist', trimmed)
+}
 
 const focusValueInput = () => {
   // 当在 key 输入框按 Enter 时，聚焦到 value 输入框
@@ -567,5 +660,92 @@ const cancelEdit = () => {
   font-size: 0.75rem;
   color: var(--foreground-muted);
   font-style: italic;
+}
+
+.mapping-value.missing {
+  border-color: var(--warning, #f59e0b);
+  color: var(--warning, #d97706);
+}
+
+.missing-whitelist-btn {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  font-size: 0.6875rem;
+  border-radius: 4px;
+  border: 1px solid var(--warning, #f59e0b);
+  background-color: rgba(245, 158, 11, 0.1);
+  color: var(--warning, #d97706);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.missing-whitelist-btn:hover {
+  background-color: rgba(245, 158, 11, 0.2);
+}
+
+.whitelist-quick-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background-color: var(--background-secondary);
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+}
+
+.quick-pick-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.quick-pick-label {
+  font-size: 0.75rem;
+  color: var(--foreground-muted);
+}
+
+.quick-pick-select {
+  max-width: 240px;
+  padding: 2px 6px;
+  font-size: 0.75rem;
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+  color: var(--foreground);
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.quick-pick-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 96px;
+  overflow-y: auto;
+}
+
+.quick-pick-chip {
+  padding: 2px 8px;
+  font-size: 0.75rem;
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+  color: var(--foreground);
+  background-color: var(--background);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.quick-pick-chip:hover {
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+.quick-pick-chip.active {
+  border-color: var(--accent-primary);
+  background-color: var(--accent-bg, rgba(10, 132, 255, 0.12));
+  color: var(--accent-primary);
+  font-weight: 500;
 }
 </style>

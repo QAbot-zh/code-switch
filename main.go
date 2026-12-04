@@ -77,7 +77,7 @@ func main() {
 	mcpService := services.NewMCPService()
 	skillService := services.NewSkillService()
 	importService := services.NewImportService(providerService, mcpService)
-	pricingService := services.NewPricingService()
+	pricingService := services.NewPricingService(providerService)
 	if err := pricingService.Start(); err != nil {
 		log.Printf("pricing service start error: %v", err)
 	}

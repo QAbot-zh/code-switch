@@ -24,6 +24,7 @@ import {
 } from '../../services/modelPricing'
 import { showToast } from '../../utils/toast'
 import BaseButton from '../common/BaseButton.vue'
+import ModelPricingManager from './ModelPricingManager.vue'
 
 const router = useRouter()
 const { t } = useI18n()
@@ -38,6 +39,7 @@ const importBusy = ref(false)
 const pricingStatus = ref<PricingStatus | null>(null)
 const pricingBusy = ref(false)
 const pricingAction = ref<'update' | 'import' | 'reset' | ''>('')
+const pricingManagerRef = ref<InstanceType<typeof ModelPricingManager> | null>(null)
 
 const goBack = () => {
   router.push('/')
@@ -298,6 +300,10 @@ const pricingUpdateLabel = computed(() =>
     : t('components.general.pricing.buttons.update'),
 )
 
+const handlePricingStatusUpdated = (status: PricingStatus) => {
+  pricingStatus.value = status
+}
+
 const handlePricingUpdate = async () => {
   if (pricingBusy.value) return
   pricingBusy.value = true
@@ -305,6 +311,7 @@ const handlePricingUpdate = async () => {
   try {
     const status = await updatePricingFromUpstream()
     pricingStatus.value = status
+    void pricingManagerRef.value?.refresh()
     showToast(
       t('components.general.pricing.toast.updateSuccess', { count: status.model_count }),
     )
@@ -346,6 +353,7 @@ const handlePricingImport = async () => {
   try {
     const status = await updatePricingFromFile(selectedPath)
     pricingStatus.value = status
+    void pricingManagerRef.value?.refresh()
     showToast(
       t('components.general.pricing.toast.importSuccess', { count: status.model_count }),
     )
@@ -367,6 +375,7 @@ const handlePricingReset = async () => {
   try {
     const status = await resetPricingToBuiltin()
     pricingStatus.value = status
+    void pricingManagerRef.value?.refresh()
     showToast(t('components.general.pricing.toast.resetSuccess'))
   } catch (error) {
     console.error('failed to reset pricing', error)
@@ -507,6 +516,10 @@ const handlePricingReset = async () => {
               </BaseButton>
             </div>
           </ListItem>
+          <ModelPricingManager
+            ref="pricingManagerRef"
+            @updated="handlePricingStatusUpdated"
+          />
         </div>
       </section>
 

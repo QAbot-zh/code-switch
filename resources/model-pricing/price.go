@@ -30,6 +30,8 @@ type SourceMeta struct {
 // Service 提供模型价格相关的计算能力。
 type Service struct {
 	mu           sync.RWMutex
+	baseMap      map[string]*PricingEntry
+	customMap    map[string]*PricingEntry
 	pricingMap   map[string]*PricingEntry
 	normalized   map[string]string
 	ephemeral1h  map[string]float64
@@ -99,20 +101,22 @@ func DefaultService() (*Service, error) {
 
 // NewService 从嵌入的 JSON 创建服务实例。
 func NewService() (*Service, error) {
-	pricing, normalized, err := parsePricing(pricingFile)
+	pricing, _, err := parsePricing(pricingFile)
 	if err != nil {
 		return nil, err
 	}
-	return &Service{
-		pricingMap:   pricing,
-		normalized:   normalized,
+	svc := &Service{
+		baseMap:      pricing,
+		customMap:    make(map[string]*PricingEntry),
 		ephemeral1h:  buildEphemeral1hPricing(),
 		longContexts: buildLongContextPricing(),
 		meta: SourceMeta{
 			Source:     "builtin",
 			ModelCount: len(pricing),
 		},
-	}, nil
+	}
+	svc.rebuildMergedLocked()
+	return svc, nil
 }
 
 // parsePricing 把 JSON 字节解析成内部映射。
@@ -135,12 +139,37 @@ func parsePricing(data []byte) (map[string]*PricingEntry, map[string]string, err
 	return pricing, normalized, nil
 }
 
-// ReloadFromBytes 用新的 JSON 数据替换内部映射，校验失败时不修改任何状态。
+// rebuildMergedLocked 将基础价格表与用户自定义覆写合并为运行时查找表。
+// 调用方需持有 s.mu 写锁。
+func (s *Service) rebuildMergedLocked() {
+	total := len(s.baseMap) + len(s.customMap)
+	merged := make(map[string]*PricingEntry, total)
+	normalized := make(map[string]string, total)
+
+	for key, entry := range s.baseMap {
+		merged[key] = entry
+		norm := normalizeName(key)
+		if _, exists := normalized[norm]; !exists {
+			normalized[norm] = key
+		}
+	}
+	// 自定义覆写优先于基础价格表
+	for key, entry := range s.customMap {
+		merged[key] = entry
+		norm := normalizeName(key)
+		normalized[norm] = key
+	}
+
+	s.pricingMap = merged
+	s.normalized = normalized
+}
+
+// ReloadFromBytes 用新的 JSON 数据替换基础映射并保留自定义覆写，校验失败时不修改任何状态。
 func (s *Service) ReloadFromBytes(data []byte, meta SourceMeta) error {
 	if s == nil {
 		return fmt.Errorf("nil service")
 	}
-	pricing, normalized, err := parsePricing(data)
+	pricing, _, err := parsePricing(data)
 	if err != nil {
 		return err
 	}
@@ -149,10 +178,84 @@ func (s *Service) ReloadFromBytes(data []byte, meta SourceMeta) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.pricingMap = pricing
-	s.normalized = normalized
+	s.baseMap = pricing
 	s.meta = meta
+	s.rebuildMergedLocked()
 	return nil
+}
+
+// SetCustomOverrides 替换用户自定义模型价格覆写层并重新合并查找表。
+func (s *Service) SetCustomOverrides(overrides map[string]PricingEntry) {
+	if s == nil {
+		return
+	}
+	next := make(map[string]*PricingEntry, len(overrides))
+	for rawKey, entry := range overrides {
+		key := strings.TrimSpace(rawKey)
+		if key == "" {
+			continue
+		}
+		item := entry
+		ensureCachePricing(&item)
+		next[key] = &item
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.customMap = next
+	s.rebuildMergedLocked()
+}
+
+// CustomOverrides 返回当前自定义模型价格覆写的副本。
+func (s *Service) CustomOverrides() map[string]PricingEntry {
+	if s == nil {
+		return map[string]PricingEntry{}
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[string]PricingEntry, len(s.customMap))
+	for key, entry := range s.customMap {
+		if entry != nil {
+			result[key] = *entry
+		}
+	}
+	return result
+}
+
+// LookupStrict 按精确与规范化规则查找模型价格，不走宽松子串兜底，用于判定模型是否明确配置了价格。
+func (s *Service) LookupStrict(model string) (string, *PricingEntry, bool) {
+	if s == nil || strings.TrimSpace(model) == "" {
+		return "", nil, false
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	key, entry, ok := s.lookupStrictLocked(strings.TrimSpace(model))
+	if !ok || entry == nil {
+		return "", nil, false
+	}
+	copyEntry := *entry
+	return key, &copyEntry, true
+}
+
+// GetPricingEntry 返回指定模型的价格条目副本（严格匹配）。
+func (s *Service) GetPricingEntry(model string) (*PricingEntry, bool) {
+	_, entry, ok := s.LookupStrict(model)
+	return entry, ok
+}
+
+// ListAllPricing 返回当前生效的全部模型价格快照（基础表叠加自定义覆写）。
+func (s *Service) ListAllPricing() map[string]PricingEntry {
+	if s == nil {
+		return map[string]PricingEntry{}
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	result := make(map[string]PricingEntry, len(s.pricingMap))
+	for key, entry := range s.pricingMap {
+		if entry != nil {
+			result[key] = *entry
+		}
+	}
+	return result
 }
 
 // ResetToBuiltin 重新加载内嵌 JSON 并把元信息重置为 builtin。
@@ -208,29 +311,40 @@ func (s *Service) CalculateCost(model string, usage UsageSnapshot) CostBreakdown
 	return breakdown
 }
 
-func (s *Service) getPricingLocked(model string) (*PricingEntry, bool) {
+func (s *Service) lookupStrictLocked(model string) (string, *PricingEntry, bool) {
 	if model == "" {
-		return nil, false
+		return "", nil, false
 	}
 	if entry, ok := s.pricingMap[model]; ok {
-		return entry, true
+		return model, entry, true
 	}
 	if model == "gpt-5-codex" {
 		if entry, ok := s.pricingMap["gpt-5"]; ok {
-			return entry, true
+			return "gpt-5", entry, true
 		}
 	}
 	withoutRegion := stripRegionPrefix(model)
 	if entry, ok := s.pricingMap[withoutRegion]; ok {
-		return entry, true
+		return withoutRegion, entry, true
 	}
 	withoutProvider := strings.TrimPrefix(withoutRegion, "anthropic.")
 	if entry, ok := s.pricingMap[withoutProvider]; ok {
-		return entry, true
+		return withoutProvider, entry, true
 	}
 	normalizedTarget := normalizeName(model)
 	if key, ok := s.normalized[normalizedTarget]; ok {
-		return s.pricingMap[key], true
+		return key, s.pricingMap[key], true
+	}
+	return "", nil, false
+}
+
+func (s *Service) getPricingLocked(model string) (*PricingEntry, bool) {
+	if _, entry, ok := s.lookupStrictLocked(model); ok {
+		return entry, true
+	}
+	normalizedTarget := normalizeName(model)
+	if normalizedTarget == "" {
+		return nil, false
 	}
 	for key, entry := range s.pricingMap {
 		normKey := normalizeName(key)
