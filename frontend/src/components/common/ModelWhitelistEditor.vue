@@ -476,6 +476,10 @@ watch(
 }
 
 .help-icon {
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -570,6 +574,10 @@ watch(
 }
 
 .tag-action {
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -688,6 +696,10 @@ watch(
 }
 
 .picker-close {
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;

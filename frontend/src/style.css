@@ -1314,6 +1314,8 @@ html.dark .ghost-icon:hover {
 }
 
 .btn {
+  width: auto;
+  height: auto;
   border: none;
   border-radius: 999px;
   padding: 10px 22px;

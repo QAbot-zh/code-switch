@@ -450,6 +450,10 @@ const cancelEdit = () => {
 }
 
 .help-icon {
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -564,6 +568,10 @@ const cancelEdit = () => {
 }
 
 .mapping-action {
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -676,6 +684,10 @@ const cancelEdit = () => {
 }
 
 .missing-whitelist-btn {
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1.3;
   flex-shrink: 0;
   padding: 3px 8px;
   font-size: 0.7rem;
@@ -737,7 +749,12 @@ const cancelEdit = () => {
 }
 
 .quick-pick-chip {
-  padding: 4px 9px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1.35;
+  white-space: nowrap;
+  padding: 4px 10px;
   font-size: 0.75rem;
   font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
   color: var(--mac-text);

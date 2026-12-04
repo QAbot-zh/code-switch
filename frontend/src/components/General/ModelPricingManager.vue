@@ -882,8 +882,12 @@ defineExpose({ refresh })
 }
 
 .ref-tab {
-  padding: 5px 12px;
-  font-size: 0.78rem;
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1.3;
+  padding: 6px 14px;
+  font-size: 0.8rem;
   font-weight: 500;
   border-radius: 7px;
   border: 1px solid transparent;
@@ -891,6 +895,7 @@ defineExpose({ refresh })
   color: var(--mac-text-secondary);
   cursor: pointer;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: all 0.15s ease;
 }
 
