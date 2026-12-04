@@ -110,6 +110,22 @@
         "import": "Import cc-switch config"
       },
       "versionLabel": "Version {version}",
+      "update": {
+        "checkTooltip": "Click to check for updates",
+        "checking": "Checking for updates...",
+        "newVersion": "New {version}",
+        "viewDetails": "View release notes",
+        "download": "Download update",
+        "modalTitle": "Update available: {version}",
+        "currentLabel": "Current",
+        "latestLabel": "Latest",
+        "assetLabel": "Recommended package",
+        "recheck": "Check again",
+        "openReleasePage": "Open Release Page",
+        "foundToast": "New version {version} available",
+        "upToDateToast": "You are on the latest version {version}",
+        "checkFailedToast": "Failed to check for updates, please try again later"
+      },
       "importConfig": {
         "tooltip": "Import {providers} providers · {servers} MCP servers",
         "success": "Imported {providers} providers and {servers} MCP servers",

@@ -2,6 +2,53 @@
   <div class="main-shell">
     <div class="global-actions">
       <p class="global-eyebrow">{{ t('components.main.hero.eyebrow') }}</p>
+      <div class="version-controls">
+        <template v-if="hasUpdateAvailable && updateInfo">
+          <button
+            type="button"
+            class="version-pill has-update"
+            :title="t('components.main.update.viewDetails')"
+            @click="openUpdateModal"
+          >
+            <span class="update-dot" aria-hidden="true"></span>
+            <span>{{ t('components.main.update.newVersion', { version: updateInfo.latest_version }) }}</span>
+          </button>
+          <BaseButton
+            size="sm"
+            type="button"
+            @click="downloadUpdate"
+          >
+            {{ t('components.main.update.download') }}
+          </BaseButton>
+        </template>
+        <button
+          v-else
+          type="button"
+          class="version-pill"
+          :disabled="checkingUpdate"
+          :title="checkingUpdate ? t('components.main.update.checking') : t('components.main.update.checkTooltip')"
+          @click="handleManualCheckUpdate"
+        >
+          <span>{{ appVersion || '...' }}</span>
+          <svg
+            class="version-refresh-icon"
+            :class="{ spinning: checkingUpdate }"
+            viewBox="0 0 24 24"
+            width="13"
+            height="13"
+            aria-hidden="true"
+          >
+            <path
+              d="M21 12a9 9 0 11-2.64-6.36M21 3v6h-6"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </button>
+      </div>
       <button
         class="ghost-icon github-icon"
         :class="{ 'github-upgrade': hasUpdateAvailable }"
@@ -479,6 +526,57 @@
         </BaseButton>
       </footer>
       </BaseModal>
+
+      <BaseModal
+        :open="updateModalOpen"
+        :title="t('components.main.update.modalTitle', { version: updateInfo?.latest_version ?? '' })"
+        @close="closeUpdateModal"
+      >
+        <div class="update-modal-body">
+          <div class="update-meta-row">
+            <span class="update-meta-item">
+              {{ t('components.main.update.currentLabel') }}：<code>{{ appVersion }}</code>
+            </span>
+            <span class="update-meta-arrow">→</span>
+            <span class="update-meta-item">
+              {{ t('components.main.update.latestLabel') }}：<code class="latest-code">{{ updateInfo?.latest_version }}</code>
+            </span>
+          </div>
+          <div v-if="updateInfo?.asset_name" class="update-asset-row">
+            {{ t('components.main.update.assetLabel') }}：<code>{{ updateInfo.asset_name }}</code>
+          </div>
+          <div v-if="updateInfo?.release_notes" class="update-notes-box">
+            <pre class="update-notes-pre">{{ updateInfo.release_notes }}</pre>
+          </div>
+          <footer class="form-actions update-modal-actions">
+            <BaseButton
+              size="sm"
+              variant="outline"
+              type="button"
+              :disabled="checkingUpdate"
+              @click="handleManualCheckUpdate"
+            >
+              {{ checkingUpdate ? t('components.main.update.checking') : t('components.main.update.recheck') }}
+            </BaseButton>
+            <BaseButton
+              size="sm"
+              variant="outline"
+              type="button"
+              @click="openGitHub"
+            >
+              {{ t('components.main.update.openReleasePage') }}
+            </BaseButton>
+            <BaseButton
+              size="sm"
+              type="button"
+              @click="downloadUpdate"
+            >
+              {{ t('components.main.update.download') }}
+            </BaseButton>
+          </footer>
+        </div>
+      </BaseModal>
+
       <footer v-if="appVersion" class="main-version">
         {{ t('components.main.versionLabel', { version: appVersion }) }}
       </footer>
@@ -509,9 +607,10 @@ import ModelMappingEditor from '../common/ModelMappingEditor.vue'
 import { LoadProviders, SaveProviders } from '../../../bindings/codeswitch/services/providerservice'
 import { fetchProxyStatus, enableProxy, disableProxy } from '../../services/claudeSettings'
 import { fetchHeatmapStats, fetchProviderDailyStats, type ProviderDailyStat } from '../../services/logs'
-import { fetchCurrentVersion } from '../../services/version'
+import { fetchCurrentVersion, checkForUpdate, type UpdateInfo } from '../../services/version'
 import { fetchAppSettings, type AppSettings } from '../../services/appSettings'
 import { getCurrentTheme, setTheme, type ThemeMode } from '../../utils/ThemeManager'
+import { showToast } from '../../utils/toast'
 import { useRouter } from 'vue-router'
 
 const { t, locale } = useI18n()
@@ -524,8 +623,7 @@ const resolvedTheme = computed(() => {
   return themeMode.value
 })
 const themeIcon = computed(() => (resolvedTheme.value === 'dark' ? 'moon' : 'sun'))
-const releasePageUrl = 'https://github.com/daodao97/code-switch/releases'
-const releaseApiUrl = 'https://api.github.com/repos/daodao97/code-switch/releases/latest'
+const releasePageUrl = 'https://github.com/QAbot-zh/code-switch/releases'
 
 const HEATMAP_DAYS = DEFAULT_HEATMAP_DAYS
 const usageHeatmap = ref<UsageHeatmapWeek[]>(generateFallbackUsageHeatmap(HEATMAP_DAYS))
@@ -559,6 +657,9 @@ const showHomeTitle = ref(true)
 const mcpIcon = lobeIcons['mcp'] ?? ''
 const appVersion = ref('')
 const hasUpdateAvailable = ref(false)
+const checkingUpdate = ref(false)
+const updateInfo = ref<UpdateInfo | null>(null)
+const updateModalOpen = ref(false)
 
 const intensityClass = (value: number) => `gh-level-${value}`
 
@@ -736,31 +837,61 @@ const loadAppSettings = async () => {
   }
 }
 
-const checkForUpdates = async () => {
+const checkForUpdates = async (manual = false) => {
+  if (checkingUpdate.value) return
+  checkingUpdate.value = true
   try {
-    const version = await fetchCurrentVersion()
-    appVersion.value = version || ''
-  } catch (error) {
-    console.error('failed to load app version', error)
-  }
-
-  try {
-    const resp = await fetch(releaseApiUrl, {
-      headers: {
-        Accept: 'application/vnd.github+json',
-      },
-    })
-    if (!resp.ok) {
-      return
+    if (!appVersion.value) {
+      try {
+        const version = await fetchCurrentVersion()
+        appVersion.value = version || ''
+      } catch (error) {
+        console.error('failed to load app version', error)
+      }
     }
-    const data = await resp.json()
-    const latestTag = data?.tag_name ?? ''
-    if (latestTag && compareVersions(appVersion.value || '0.0.0', latestTag) < 0) {
-      hasUpdateAvailable.value = true
+
+    const info = await checkForUpdate()
+    if (info?.current_version) {
+      appVersion.value = info.current_version
+    }
+    updateInfo.value = info
+    hasUpdateAvailable.value = Boolean(info?.has_update)
+
+    if (manual) {
+      if (info?.has_update) {
+        showToast(t('components.main.update.foundToast', { version: info.latest_version }), 'success')
+        updateModalOpen.value = true
+      } else {
+        showToast(t('components.main.update.upToDateToast', { version: appVersion.value }), 'success')
+      }
     }
   } catch (error) {
     console.error('failed to fetch release info', error)
+    if (manual) {
+      showToast(t('components.main.update.checkFailedToast'), 'error')
+    }
+  } finally {
+    checkingUpdate.value = false
   }
+}
+
+const handleManualCheckUpdate = () => {
+  void checkForUpdates(true)
+}
+
+const openUpdateModal = () => {
+  updateModalOpen.value = true
+}
+
+const closeUpdateModal = () => {
+  updateModalOpen.value = false
+}
+
+const downloadUpdate = () => {
+  const target = updateInfo.value?.download_url || updateInfo.value?.release_url || releasePageUrl
+  Browser.OpenURL(target).catch(() => {
+    console.error('failed to open download url')
+  })
 }
 
 const handleAppSettingsUpdated = () => {
@@ -782,21 +913,6 @@ const stopUpdateTimer = () => {
 }
 
 const normalizeProviderKey = (value: string) => value?.trim().toLowerCase() ?? ''
-
-const normalizeVersion = (value: string) => value.replace(/^v/i, '').trim()
-
-const compareVersions = (current: string, remote: string) => {
-  const curParts = normalizeVersion(current).split('.').map((part) => parseInt(part, 10) || 0)
-  const remoteParts = normalizeVersion(remote).split('.').map((part) => parseInt(part, 10) || 0)
-  const maxLen = Math.max(curParts.length, remoteParts.length)
-  for (let i = 0; i < maxLen; i++) {
-    const cur = curParts[i] ?? 0
-    const rem = remoteParts[i] ?? 0
-    if (cur === rem) continue
-    return cur < rem ? -1 : 1
-  }
-  return 0
-}
 
 const loadUsageHeatmap = async () => {
 	try {
@@ -1063,7 +1179,8 @@ const toggleTheme = () => {
 }
 
 const openGitHub = () => {
-  Browser.OpenURL(releasePageUrl).catch(() => {
+  const target = updateInfo.value?.release_url || releasePageUrl
+  Browser.OpenURL(target).catch(() => {
     console.error('failed to open github')
   })
 }
@@ -1301,6 +1418,150 @@ const onTabChange = (idx: number) => {
 </script>
 
 <style scoped>
+.version-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.version-pill {
+  width: auto;
+  height: auto;
+  margin: 0;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  font-size: 0.78rem;
+  font-weight: 500;
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+  color: var(--mac-text-secondary);
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.version-pill:hover:not(:disabled) {
+  color: var(--mac-text);
+  border-color: color-mix(in srgb, var(--mac-accent) 45%, var(--mac-border));
+  background-color: var(--mac-surface-strong);
+}
+
+.version-pill:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.version-pill.has-update {
+  font-family: var(--mac-font);
+  color: var(--mac-accent);
+  background-color: color-mix(in srgb, var(--mac-accent) 12%, var(--mac-surface));
+  border-color: color-mix(in srgb, var(--mac-accent) 45%, var(--mac-border));
+}
+
+.update-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background-color: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
+  flex-shrink: 0;
+}
+
+.version-refresh-icon {
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+
+.version-refresh-icon.spinning {
+  animation: version-spin 0.9s linear infinite;
+}
+
+@keyframes version-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.update-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.update-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
+  font-size: 0.85rem;
+  color: var(--mac-text-secondary);
+}
+
+.update-meta-item code,
+.update-asset-row code {
+  padding: 2px 7px;
+  border-radius: 6px;
+  background-color: var(--mac-surface);
+  border: 1px solid var(--mac-border);
+  font-family: 'SF Mono', 'Menlo', 'Monaco', 'Courier New', monospace;
+  font-size: 0.78rem;
+  color: var(--mac-text);
+}
+
+.update-meta-item .latest-code {
+  color: var(--mac-accent);
+  border-color: color-mix(in srgb, var(--mac-accent) 40%, var(--mac-border));
+  font-weight: 600;
+}
+
+.update-meta-arrow {
+  color: var(--mac-text-secondary);
+}
+
+.update-asset-row {
+  font-size: 0.8rem;
+  color: var(--mac-text-secondary);
+}
+
+.update-notes-box {
+  padding: 12px 14px;
+  background-color: var(--mac-surface-strong);
+  border: 1px solid var(--mac-border);
+  border-radius: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.update-notes-pre {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--mac-font);
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--mac-text);
+}
+
+.update-modal-actions {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--mac-divider);
+}
+
 .main-version {
   margin: 32px auto 12px;
   text-align: center;
